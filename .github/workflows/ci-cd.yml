@@ -46,6 +46,11 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t cloud-task-manager:${{ github.sha }} .
+      
+      - name: Inspect Python packages in Docker image
+        run: |
+          docker run --rm cloud-task-manager:${{ github.sha }} python -m pip show msgpack setuptools urllib3
+          docker run --rm cloud-task-manager:${{ github.sha }} python -m pip check
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
