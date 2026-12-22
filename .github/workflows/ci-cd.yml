@@ -1,10 +1,14 @@
-﻿name: FastAPI Docker CI/CD
+﻿
+name: FastAPI Docker CI/CD
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/aws-container-platform
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -31,9 +35,42 @@ jobs:
       - name: Run tests
         run: python -m pytest -v
 
+  security:
+    name: Build and Scan Docker Image
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t cloud-task-manager:${{ github.sha }} .
+      
+      - name: Inspect Python packages in Docker image
+        run: |
+          docker run --rm cloud-task-manager:${{ github.sha }} python -m pip show msgpack setuptools urllib3
+          docker run --rm cloud-task-manager:${{ github.sha }} python -m pip check
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_SKIP_VERSION_CHECK: "true"
+        with:
+          image-ref: cloud-task-manager:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          hide-progress: true
+
+
   publish:
     name: Build and Push Docker Image
-    needs: test
+    needs:
+      - test
+      - security
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
